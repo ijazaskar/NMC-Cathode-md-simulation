@@ -1,0 +1,285 @@
+LAMMPS (14 May 2016)
+#NMC532 input file<ijaz>
+clear
+units metal #eV,atomic charge,angstroms,ps,kelvin,bars,g/mol
+dimension 3
+boundary p p p
+atom_style full
+
+variable r equal 40000
+variable b equal 1
+variable s equal stride(48000,50100,100)
+
+read_data cor.lammps1 #fix csinfo NULL CS-Info #File name read in containing coordinates etc.
+  orthogonal box = (0 0 0) to (34.1148 49.2404 28.2912)
+  2 by 3 by 1 MPI processor grid
+  reading atoms ...
+  5760 atoms
+  0 = max # of 1-2 neighbors
+  0 = max # of 1-3 neighbors
+  0 = max # of 1-4 neighbors
+  1 = max # of special neighbors
+group tm type 2 3 4 5
+1440 atoms in group tm
+#group shells type 3 5 7 9
+group lithium type 1
+1440 atoms in group lithium
+
+comm_modify vel yes
+kspace_style ewald 1.0e-12
+
+pair_style hybrid/overlay morse 10 coul/long 10
+#pair_style morse 5
+pair_coeff * * morse 0.0            1.000          0.00
+pair_coeff 1 6 morse 0.001114       3.429506       2.681360
+pair_coeff 2 6 morse 0.029356       2.679137       2.500754
+pair_coeff 3 6 morse 0.029356       2.679137       2.500754
+pair_coeff 4 6 morse 0.029658       3.012000       2.440000
+pair_coeff 5 6 morse 0.010958       3.461272       2.100628
+pair_coeff 6 6 morse 0.042395       1.659316       3.358701
+pair_coeff * * coul/long
+
+#pair_coeff 5 5  1397.63        0.3211      0.0000
+#pair_coeff 7 9  1329.82        0.3087     0.0000
+#pair_coeff 13 9  1329.82        0.3087     0.0000
+#pair_coeff 9 9  22764.3        0.149      44.53
+
+dielectric 1
+
+#special_bonds lj/coul 0 1 1
+
+#bond_style harmonic
+#bond_coeff 1  93.7 0.0
+#bond_coeff 2  93.7 0.0
+#bond_coeff 2  95.0 0.0
+#bond_coeff 4  95.0 0.0
+#bond_coeff 3  196.3 0.0
+#bond_coeff 6  196.3 0.0
+#bond_coeff 4  65.0 0.0
+
+reset_timestep 0
+timestep 0.001
+
+#compute CSequ all temp/cs cores shells
+#compute thermo_press_lmp all pressure thermo_temp       # pressure for individual particles
+
+velocity all create 300 134 #bias yes temp CSequ
+#velocity all scale 300 temp CSequ
+
+#thermo_modify temp CSequ press thermo_press_lmp         # modify thermo to regular pressure
+fix press_bar all npt temp 300 300 0.1 iso 0 0 1
+#fix_modify press_bar temp CSequ press thermo_press_lmp  # pressure modification for correct kinetic scalar
+compute temp1 all temp
+compute 1 all pair/local force fx fy fz dist
+compute 2 all property/local patom1 patom2
+compute 3 all stress/atom temp1 ke
+compute 4 all stress/atom temp1 kspace
+compute 5 all stress/atom temp1 pair
+compute 7 all stress/atom temp1 bond
+compute 6 all stress/atom temp1
+
+compute kestx all reduce sum c_3[1]
+compute kspacestx all reduce sum c_4[1]
+compute pairstx all reduce sum c_5[1]
+compute totalstx all reduce sum c_6[1]
+compute kbondx all reduce sum c_7[1]
+
+compute kesty all reduce sum c_3[2]
+compute kspacesty all reduce sum c_4[2]
+compute pairsty all reduce sum c_5[2]
+compute totalsty all reduce sum c_6[2]
+compute kbondy all reduce sum c_7[2]
+
+compute kestz all reduce sum c_3[3]
+compute kspacestz all reduce sum c_4[3]
+compute pairstz all reduce sum c_5[3]
+compute totalstz all reduce sum c_6[3]
+compute kbondz all reduce sum c_7[3]
+
+
+variable p1 equal "step"
+variable p2 equal "-pxx/10000"
+variable p3 equal "-pyy/10000"
+variable p4 equal "-pzz/10000"
+
+
+variable p6 equal "c_totalstx/10000/vol"
+variable p7 equal "c_kestx/10000/vol"
+variable p8 equal "c_kspacestx/10000/vol"
+variable p9 equal "c_pairstx/10000/vol"
+variable p10 equal "c_kbondx/10000/vol"
+
+variable p11 equal "c_totalsty/10000/vol"
+variable p12 equal "c_kesty/10000/vol"
+variable p13 equal "c_kspacesty/10000/vol"
+variable p14 equal "c_pairsty/10000/vol"
+variable p15 equal "c_kbondy/10000/vol"
+
+variable p16 equal "c_totalstz/10000/vol"
+variable p17 equal "c_kestz/10000/vol"
+variable p18 equal "c_kspacestz/10000/vol"
+variable p19 equal "c_pairstz/10000/vol"
+variable p20 equal "c_kbondz/10000/vol"
+
+
+
+thermo		1000
+thermo_style custom step press  pe temp v_p2 v_p3 v_p4 lx ly lz
+
+restart v_s $b$s_z2restart.*.equil
+restart v_s 1$s_z2restart.*.equil
+restart v_s 148000_z2restart.*.equil
+dump out all atom 1000 dumpz.strain.lco91.lammpstrj
+run $r
+run 40000
+Ewald initialization ...
+WARNING: Using 12-bit tables for long-range coulomb (../kspace.cpp:316)
+WARNING: For better accuracy use 'pair_modify table 0' (../kspace.cpp:337)
+  G vector (1/distance) = 0.51586
+  estimated absolute RMS force accuracy = 4.57016e-06
+  estimated relative force accuracy = 3.1738e-07
+  KSpace vectors: actual max1d max3d = 68591 42 307062
+                  kxmax kymax kzmax  = 29 42 25
+Neighbor list info ...
+  4 neighbor list requests
+  update every 1 steps, delay 10 steps, check yes
+  max neighbors/atom: 2000, page size: 100000
+  master list distance cutoff = 12
+  ghost atom cutoff = 12
+  binsize = 6 -> bins = 6 9 5
+Memory usage per processor = 49.0886 Mbytes
+Step Press PotEng Temp p2 p3 p4 Lx Ly Lz 
+       0    101194.29   -53359.143          300   -15.951036   -9.3415455   -5.0657048      34.1148      49.2404     28.29124 
+    1000    1843.4362   -54514.218    298.44508   0.32997068   -1.8170142   0.93401269    35.306243    50.960097    29.279298 
+    2000    283.96333   -54512.292    298.04265   0.29547975    -1.739051    1.3583823    35.295923    50.945202     29.27074 
+    3000   -906.87739   -54516.627    305.30747   0.43500525   -1.5993275    1.4363854    35.294214    50.942735    29.269322 
+    4000   -845.48159   -54523.383    296.12215   0.49579621   -1.5706414    1.3284897    35.288131    50.933955    29.264278 
+    5000   -2588.6611   -54523.133     309.2882   0.56654218   -1.3342915    1.5443477    35.295631     50.94478    29.270497 
+    6000   -265.18616   -54527.019    295.48692   0.28350002   -1.5801462     1.376202    35.263648    50.898617    29.243974 
+    7000    717.09595   -54522.914    306.20506   0.25222653   -1.6533591    1.1860038    35.282188    50.925377    29.259349 
+    8000     2570.534   -54526.007    296.05569   0.15013989   -1.9161511     0.994851    35.270025    50.907821    29.249262 
+    9000   -2064.3652   -54523.491    302.03821   0.64948536   -1.4277183    1.3975425    35.294098    50.942567    29.269226 
+   10000    383.76795   -54526.926     302.2251   0.33438181   -1.5946577    1.1451455    35.276639    50.917368    29.254748 
+   11000   -785.50978   -54527.105    299.87913   0.40345195   -1.4529967    1.2851977    35.279037    50.920829    29.256736 
+   12000   -1293.4111   -54525.431    303.31695   0.60684323    -1.621551    1.4027311    35.269346    50.906841    29.248699 
+   13000    1889.0051   -54526.453    298.16167   0.15381418   -1.6885131   0.96799741    35.269748    50.907421    29.249033 
+   14000    213.72791   -54525.178    304.40382   0.37992442    -1.625534    1.1814912    35.277378    50.918435    29.255361 
+   15000    1480.4816   -54522.971    291.96617   0.12629828   -1.8149777    1.2445349    35.259221    50.892227    29.240303 
+   16000   -112.33731   -54522.758    300.06172   0.34563859   -1.5916324     1.279695    35.284036    50.928044    29.260882 
+   17000     973.0214   -54526.903     301.9187   0.37565069   -1.6789262    1.0113691    35.276245      50.9168    29.254421 
+   18000     361.6952   -54532.363    295.19855   0.32386288   -1.6148236    1.1824521    35.264206    50.899422    29.244437 
+   19000    60.756289   -54525.811    300.15738   0.28092702   -1.6782584    1.3791045    35.270021    50.907815    29.249259 
+   20000    1092.3737   -54526.691    298.17072   0.37432521   -1.6926933   0.99065594    35.270223    50.908107    29.249427 
+   21000   -126.68737   -54525.289    294.56931   0.32716861   -1.4693185    1.1801561    35.282618    50.925998    29.259706 
+   22000    2024.1793   -54521.585     301.2315   0.21270967   -1.8330995     1.013136    35.269627    50.907246    29.248932 
+   23000    237.22761   -54528.469    300.30339   0.40150829   -1.6408525     1.168176    35.276222    50.916766    29.254402 
+   24000    406.44068   -54523.679    300.70174   0.20106426   -1.5790717    1.2560753     35.27127    50.909618    29.250295 
+   25000   -802.15532   -54530.164    300.57418   0.49449874   -1.4848956    1.2310435    35.284461    50.928658    29.261235 
+   26000    69.045394   -54526.054    299.28838   0.26665886   -1.5942175     1.306845    35.270244    50.908138    29.249444 
+   27000   -1303.0777    -54524.84    297.37945   0.44110283   -1.4739973    1.4238178    35.273204    50.912409    29.251899 
+   28000    477.70763   -54527.368    294.80599   0.27900039   -1.6214683    1.1991556    35.280243    50.922569    29.257736 
+   29000   -1264.2605   -54526.123    299.62734   0.36832074   -1.4113828    1.4223402    35.276651    50.917385    29.254757 
+   30000     1604.675   -54528.185    307.13467   0.18262674   -1.6924093    1.0283801     35.26344    50.898317    29.243802 
+   31000   -26.178609   -54532.595    301.29004   0.35983728   -1.5249555    1.1729718    35.269903    50.907646    29.249162 
+   32000    543.89995   -54528.278    303.99921   0.37224693   -1.6308503    1.0954334    35.276767    50.917552    29.254853 
+   33000   -618.91882   -54530.418     295.0046   0.28512625   -1.5015588    1.4021082    35.270048    50.907854    29.249281 
+   34000    1419.7329   -54525.191    299.17523   0.31752082   -1.7321164   0.98867571    35.274684    50.914545    29.253126 
+   35000    1205.7826   -54524.804    305.42447   0.22134491   -1.6476471    1.0645674    35.272986    50.912095    29.251718 
+   36000   -2191.6119   -54531.564    302.66093    0.5540841   -1.2929341    1.3963336    35.288919    50.935092    29.264931 
+   37000    1971.1117   -54523.942    300.64702   0.15634295   -1.9205719    1.1728954    35.257463    50.889689    29.238845 
+   38000    1678.4383   -54526.016     302.8522   0.14785512   -1.7195255    1.0681389    35.271829    50.910425    29.250758 
+   39000     -3098.71   -54526.188    297.26611   0.68378294    -1.264927    1.5107571    35.292153     50.93976    29.267613 
+   40000   -1506.9456   -54524.808      305.817   0.54226336   -1.4007884    1.3106087    35.297203    50.947049    29.271801 
+Loop time of 13710.2 on 6 procs for 40000 steps with 5760 atoms
+
+Performance: 0.252 ns/day, 95.210 hours/ns, 2.918 timesteps/s
+100.0% CPU use with 6 MPI tasks x no OpenMP threads
+
+MPI task timing breakdown:
+Section |  min time  |  avg time  |  max time  |%varavg| %total
+---------------------------------------------------------------
+Pair    | 440.55     | 454.01     | 472.03     |  48.3 |  3.31
+Bond    | 0.012371   | 0.014515   | 0.017812   |   1.6 |  0.00
+Kspace  | 12778      | 12948      | 13037      |  73.2 | 94.44
+Neigh   | 3.4089     | 3.4506     | 3.5235     |   2.0 |  0.03
+Comm    | 95.042     | 191.77     | 368.83     | 635.4 |  1.40
+Output  | 0.13813    | 0.13832    | 0.13923    |   0.1 |  0.00
+Modify  | 100.66     | 105.22     | 106.56     |  20.8 |  0.77
+Other   |            | 7.335      |            |       |  0.05
+
+Nlocal:    960 ave 972 max 946 min
+Histogram: 1 0 0 1 1 1 0 0 0 2
+Nghost:    9160.83 ave 9197 max 9093 min
+Histogram: 2 0 0 0 0 0 0 0 0 4
+Neighs:    376293 ave 383642 max 369784 min
+Histogram: 2 0 0 1 0 0 0 2 0 1
+
+Total # of neighbors = 2257758
+Ave neighs/atom = 391.972
+Ave special neighs/atom = 0
+Neighbor list builds = 369
+Dangerous builds = 0
+
+
+fix 2 all ave/time 100 101 50000 v_p2 v_p3 v_p4  v_p6 v_p7 v_p8 v_p9 v_p10  v_p11 v_p12 v_p13 v_p14 v_p15 v_p16 v_p17 v_p18 v_p19 v_p20 file average_output_Edecomp-100.txt
+
+dump  ke all custom 1000 91_lco.kestatom id type c_3[1] c_3[2] c_3[3]
+dump  lr all custom 1000 91_lco.kspacestatom id type c_4[1] c_4[2] c_4[3]
+dump  pair all local  1000 91_lco.pair c_2[1] c_2[2] c_1[1] c_1[2] c_1[3] c_1[4] c_1[5]
+dump  bond all custom 1000 91_lco.bond id type c_7[1] c_7[2] c_7[3]
+dump  pr all custom 1000 91_lco2.pair id type c_5[1] c_5[2] c_5[3]
+
+
+
+run 10000
+Ewald initialization ...
+WARNING: Using 12-bit tables for long-range coulomb (../kspace.cpp:316)
+WARNING: For better accuracy use 'pair_modify table 0' (../kspace.cpp:337)
+  G vector (1/distance) = 0.515365
+  estimated absolute RMS force accuracy = 4.34245e-06
+  estimated relative force accuracy = 3.01567e-07
+  KSpace vectors: actual max1d max3d = 68674 43 329251
+                  kxmax kymax kzmax  = 30 43 25
+Memory usage per processor = 162.217 Mbytes
+Step Press PotEng Temp p2 p3 p4 Lx Ly Lz 
+   40000   -1506.9456   -54524.808      305.817   0.54226336   -1.4007884    1.3106087    35.297203    50.947049    29.271801 
+   41000    1442.2822   -54527.341     299.5206   0.21582383   -1.6577656    1.0092571    35.270116    50.907953    29.249338 
+   42000   -1301.2304   -54528.907    296.73048   0.48732051   -1.4328078    1.3358565    35.287825    50.933513    29.264024 
+   43000    805.05854     -54526.4    298.46734   0.23908513   -1.5684236    1.0878209    35.277055    50.917968    29.255092 
+   44000    2496.4229   -54524.968     299.4923   0.14996091   -1.8552815   0.95639373     35.26736    50.903975    29.247053 
+   45000   -775.34972   -54525.764    298.39663   0.44035382   -1.4624569     1.254708    35.276879    50.917714    29.254946 
+   46000    1728.4903   -54529.591    302.45048   0.14979163   -1.5875907   0.91925202    35.270659    50.908737    29.249789 
+   47000    1769.5567   -54527.431    299.72356   0.19138665   -1.6895929    0.9673392    35.265055    50.900647    29.245141 
+   48000   -1091.5122   -54526.933    306.41073   0.52748971   -1.4635294    1.2634934    35.282259     50.92548    29.259409 
+   49000    220.67489   -54528.245    297.27463    0.3678926   -1.5443405    1.1102455    35.280868    50.923472    29.258255 
+   50000   -55.946487   -54527.277    304.17074   0.46046752   -1.5673106     1.123627    35.287973    50.933727    29.264147 
+Loop time of 3473.53 on 6 procs for 10000 steps with 5760 atoms
+
+Performance: 0.249 ns/day, 96.487 hours/ns, 2.879 timesteps/s
+99.9% CPU use with 6 MPI tasks x no OpenMP threads
+
+MPI task timing breakdown:
+Section |  min time  |  avg time  |  max time  |%varavg| %total
+---------------------------------------------------------------
+Pair    | 110.59     | 113.76     | 117.43     |  21.4 |  3.28
+Bond    | 0.0030763  | 0.003689   | 0.0044975  |   0.9 |  0.00
+Kspace  | 3228.9     | 3274.3     | 3295.2     |  38.6 | 94.26
+Neigh   | 0.93736    | 0.9469     | 0.96422    |   0.9 |  0.03
+Comm    | 23.83      | 46.846     | 93.538     | 334.8 |  1.35
+Output  | 9.0958     | 9.1284     | 9.1692     |   0.8 |  0.26
+Modify  | 25.448     | 26.691     | 27.058     |  11.2 |  0.77
+Other   |            | 1.876      |            |       |  0.05
+
+Nlocal:    960 ave 979 max 948 min
+Histogram: 3 0 0 0 0 1 1 0 0 1
+Nghost:    9146.33 ave 9209 max 9079 min
+Histogram: 2 0 0 0 0 1 1 0 1 1
+Neighs:    376095 ave 387812 max 365738 min
+Histogram: 1 0 0 2 0 1 1 0 0 1
+
+Total # of neighbors = 2256570
+Ave neighs/atom = 391.766
+Ave special neighs/atom = 0
+Neighbor list builds = 102
+Dangerous builds = 0
+Total wall time: 4:46:26
